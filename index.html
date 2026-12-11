@@ -441,13 +441,15 @@ window.dressImgFail = function (img) {
   if (rest.length) { img.dataset.rest = JSON.stringify(rest.slice(1)); img.src = rest[0]; }
   else img.outerHTML = img.dataset.ph;
 };
-/** Serra gowns booked through ClickLounge: the client pays Serra's rental rate + ₱170 (partners still see their own rate) */
-const SERRA_UP = 170;
+/** Gowns booked through ClickLounge (client prices; partners and direct rentals still see their own rate):
+    Serra = rental rate + ₱170, at least ₱800 · House of Roan at least ₱650. Free (₱0) stays free. */
+const SERRA_UP = 170, SERRA_MIN = 800, ROAN_MIN = 650;
 const isSerra = d => /^serra$/i.test(String(d.brand || '').trim());
-const serraUp = d => !isPartner() && state.co.indexOf('CLS') === 0 && isSerra(d) ? SERRA_UP : 0;
+const isRoan = d => { const b = String(d.brand || '').trim(); return !b || /^house of roan$/i.test(b); };
+const clsPrice = (d, r) => !(r > 0) ? r : isSerra(d) ? Math.max(r + SERRA_UP, SERRA_MIN) : isRoan(d) ? Math.max(r, ROAN_MIN) : r;
 function rateOf(d) {
   const r = baseRateOf(d);
-  return r > 0 ? r + serraUp(d) : r;
+  return !isPartner() && state.co.indexOf('CLS') === 0 ? clsPrice(d, r) : r;
 }
 /** flat rate from the Lists tab (Prestige = free) → else per-dress Photographer Rate → else Regular Rate */
 function baseRateOf(d) {
@@ -507,7 +509,7 @@ function renderShops() {
   $('#shopCurated').textContent = 'curated by ' + andList(shops);
   $('#footShop').textContent = andList(shops);
   // label the Package add-on button with the cheapest dress, e.g. "· from ₱400"
-  const rates = state.dresses.filter(d => !isPartner() || inShop(d)).map(d => d.photographerRate == null ? null : d.photographerRate + (!isPartner() && isSerra(d) ? SERRA_UP : 0)).filter(v => v != null);
+  const rates = state.dresses.filter(d => !isPartner() || inShop(d)).map(d => d.photographerRate == null ? null : isPartner() ? d.photographerRate : clsPrice(d, d.photographerRate)).filter(v => v != null);
   $('#photoPrice').textContent = rates.length ? '· from ' + peso(Math.min.apply(null, rates)) : '· dress rental';
 }
 
